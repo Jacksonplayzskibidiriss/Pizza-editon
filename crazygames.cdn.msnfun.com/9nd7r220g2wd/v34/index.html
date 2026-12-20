@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Capybara Clicker</title>
+    <link rel="stylesheet" href="TemplateData/style.css">
+	<link rel="manifest" href="manifest.json">
+  </head>
+  <body class="noselect">
+    <div id="unity-container">
+      <canvas id="unity-canvas"></canvas>
+    </div>
+    <div id="loading-cover" style="display:none;">
+      <div id="unity-loading-bar">
+        <div id="unity-logo"><img src="logo.png"></div>
+        <br/><br/><br/>
+        <div id="unity-progress-bar-empty" style="display: none;">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+        <div class="spinner"></div>
+      </div>
+    </div>
+    <script>
+	  window.addEventListener("load", function () {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("ServiceWorker.js");
+        }
+      });
+	  
+	  const container = document.querySelector("#unity-container");
+      const canvas = document.querySelector("#unity-canvas");
+      const loadingCover = document.querySelector("#loading-cover");
+      const progressBarEmpty = document.querySelector("#unity-progress-bar-empty");
+      const progressBarFull = document.querySelector("#unity-progress-bar-full");
+      const spinner = document.querySelector('.spinner');
+
+      const buildUrl = "Build";
+      const loaderUrl = buildUrl + "/c7cea366ea8eaab59722a8d24073643f.loader.js";
+      const config = {
+        dataUrl: buildUrl + "/2d1a9693726ee3a8cff319fcd1138e2f.data.unityweb",
+        frameworkUrl: buildUrl + "/ae9dad03d6740b595b45aaa8302e48a6.framework.js.unityweb",
+        codeUrl: buildUrl + "/0ee0dce3a230f5a47cce244992fd8717.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "CrazyGames",
+        productName: "Capybara Clicker",
+        productVersion: "1.10.18"
+      };
+	  
+      loadingCover.style.display = "";
+	  
+	  var gameInstance;
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+		  spinner.style.display = "none";
+          progressBarEmpty.style.display = "";
+          progressBarFull.style.width = 100 * progress + "%";
+        }).then((unityInstance) => {
+		  console.log("<do.G> Unity inited");
+          gameInstance = unityInstance;
+          loadingCover.style.display = "none";
+		  loadAds();
+        }).catch((message) => {
+          alert(message);
+        });
+      };
+      document.body.appendChild(script);
+	  
+	  // Focus
+  	  function setFocus() {
+  	    container.focus();
+  		window.focus();
+  		canvas.focus();
+  	  }
+
+  	  window.addEventListener("touchstart", () => {
+  	    setFocus();
+  	  });
+  	  window.addEventListener("pointerdown", () => {
+  	    setFocus();
+  	  });
+  	  window.addEventListener("resize", () => {
+  	    setFocus();
+  	  });
+    </script>
+	
+	<script src="https://assets.msn.com/staticsb/statics/latest/msstart-games-sdk/msstart-v1.0.0-rc.22.min.js"></script>
+	
+	<script>
+
+      var _interstitialAdInstance = null;
+      var _rewardedAdInstance = null;
+      var _interReloadTimer = null;
+      var _rewardReloadTimer = null;
+      var _pendingInterstitialShow = false;
+      var _pendingRewardedShow = false;
+      var _isShowingAd = false;
+
+      // NEW: request sequence tokens to supersede old loops
+      var _interReqSeq = 0;
+      var _rewardReqSeq = 0;
+
+      // NEW: normalize error-code extraction (SDKs vary)
+      function getErrorCode(e) {
+        if (!e) return "";
+        if (typeof e === "string") return e;
+        return e.code || e.errorCode || e.name || e.message || "";
+      }
+
+	  function loadAds() {
+	    scheduleLoadInterstitial(0);
+	    scheduleLoadRewarded(0);
+	  }
+
+	  function scheduleLoadInterstitial(delayMs) {
+	    if (_interReloadTimer) clearTimeout(_interReloadTimer);
+	    _interReloadTimer = setTimeout(loadInterstitialAd, delayMs || 0);
+	  }
+
+	  function scheduleLoadRewarded(delayMs) {
+	    if (_rewardReloadTimer) clearTimeout(_rewardReloadTimer);
+	    _rewardReloadTimer = setTimeout(loadRewardedAd, delayMs || 0);
+	  }
+
+	  function loadInterstitialAd() {
+	    _interstitialAdInstance = null;
+	    try {
+	      $msstart.loadAdsAsync().then(adInstance => {
+	        _interstitialAdInstance = adInstance;
+	        console.log("Interstitial ad successfully loaded!");
+	        try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialLoaded'); } catch {}
+	        // Auto-serve if there is a pending request and nothing is currently showing
+	        if (_pendingInterstitialShow && !_isShowingAd) {
+	          _pendingInterstitialShow = false; // serve latest only
+	          showInterstitialAd();
+	        }
+	      }).catch(e => {
+	        console.error('<do.G> Error loading interstitial ad. Will retry in 1000ms...', e);
+	        try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialLoadFailed'); } catch {}
+	        scheduleLoadInterstitial(1000);
+	      });
+	    } catch (e) {
+	      console.error('<do.G> Exception loading interstitial ad. Will retry in 1000ms...', e);
+	      try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialLoadFailed'); } catch {}
+	      scheduleLoadInterstitial(1000);
+	    }
+	  }
+
+	  function loadRewardedAd() {
+	    _rewardedAdInstance = null;
+	    try {
+	      $msstart.loadAdsAsync(true).then(adInstance => {
+	        _rewardedAdInstance = adInstance;
+	        console.log("Rewarded ad successfully loaded!");
+	        try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnRewardedLoaded'); } catch {}
+	        if (_pendingRewardedShow && !_isShowingAd) {
+	          _pendingRewardedShow = false;
+	          showRewardedAd();
+	        }
+	      }).catch(e => {
+	        console.error('<do.G> Error loading rewarded ad. Will retry in 1000ms...', e);
+	        try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnRewardedLoadFailed'); } catch {}
+	        scheduleLoadRewarded(1000);
+	      });
+	    } catch (e) {
+	      console.error('<do.G> Exception loading rewarded ad. Will retry in 1000ms...', e);
+	      try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnRewardedLoadFailed'); } catch {}
+	      scheduleLoadRewarded(1000);
+	    }
+	  }
+
+	  function showInterstitialAd() {
+        if (_isShowingAd && _pendingRewardedShow) {
+          _pendingRewardedShow = false;
+          _isShowingAd = false;
+        }
+        else if (_isShowingAd && _pendingInterstitialShow) { _pendingInterstitialShow = true; _pendingRewardedShow = false; return; }
+        if (_interstitialAdInstance == null) {
+       // keep trying until loaded; do not stack, serve latest only
+       _pendingInterstitialShow = true;
+       _pendingRewardedShow = false; // latest request wins
+       scheduleLoadInterstitial(1000);
+       return;
+     }
+	    try {
+	      _isShowingAd = true;
+	      $msstart.showAdsAsync(_interstitialAdInstance.instanceId).then(adInstance => {
+	        try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialWillShow'); } catch {}
+         adInstance.showAdsCompletedAsync.then(() => {
+           try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialAdClose'); } catch {}
+         }).catch(e => {
+           console.error('<do.G> Error interstitial showAdsCompletedAsync: ', e);
+           try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialAdShowError'); } catch {}
+           // Re-arm pending so the next successful load auto-shows
+           _pendingInterstitialShow = true;
+         }).finally(() => {
+           _isShowingAd = false;
+           // Always reload aggressively after show attempt
+           scheduleLoadInterstitial(1000);
+         });
+       }).catch(e => {
+         console.error('<do.G> Error show interstitial ad: ', e);
+         try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialAdShowError'); } catch {}
+         _isShowingAd = false;
+         // Re-arm pending and reload immediately
+         _pendingInterstitialShow = true;
+         scheduleLoadInterstitial(1000);
+       });
+     } catch (e) {
+       console.error('<do.G> Error show interstitial ad: ', e && e.message ? e.message : e);
+       try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnInterstitialAdShowError'); } catch {}
+       _isShowingAd = false;
+       // Re-arm pending and reload immediately
+       _pendingInterstitialShow = true;
+       scheduleLoadInterstitial(1000);
+     }
+   }
+
+	  function showRewardedAd() {
+     if (_isShowingAd && _pendingInterstitialShow) {
+       _pendingInterstitialShow = false;
+       _isShowingAd = false;
+     }
+     else if (_isShowingAd && _pendingRewardedShow) { _pendingRewardedShow = true; _pendingInterstitialShow = false; return; }
+     if (_rewardedAdInstance == null) {
+       _pendingRewardedShow = true;
+       _pendingInterstitialShow = false; // latest request wins
+       scheduleLoadRewarded(0);
+       return;
+     }
+	    try {
+	      _isShowingAd = true;
+	      $msstart.showAdsAsync(_rewardedAdInstance.instanceId).then(adInstance => {
+	        try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnRewardedWillShow'); } catch {}
+         adInstance.showAdsCompletedAsync.then(() => {
+           try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnReward'); } catch {}
+         }).catch(e => {
+           console.error('<do.G> Error rewarded showAdsCompletedAsync: ', e);
+           try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnRewardedAdShowError'); } catch {}
+
+           // Re-arm pending so the next successful load auto-shows
+           if (getErrorCode(e) === "SHOW_ADS_COMPLETED_FAILURE") {
+             _pendingRewardedShow = false; // require a NEW request to show again
+           } else {
+             _pendingRewardedShow = true;  // keep legacy behavior for other errors
+           }
+         }).finally(() => {
+           _isShowingAd = false;
+           scheduleLoadRewarded(1000);
+         });
+       }).catch(e => {
+         console.error('<do.G> Error show rewarded ad: ', e);
+         try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnRewardedAdShowError'); } catch {}
+         _isShowingAd = false;
+         // Re-arm pending and reload immediately
+         _pendingRewardedShow = true;
+         scheduleLoadRewarded(1000);
+       });
+     } catch (e) {
+       console.error('<do.G> Error show rewarded ad: ', e && e.message ? e.message : e);
+       try { gameInstance && gameInstance.SendMessage('MSStartSDK', 'OnRewardedAdShowError'); } catch {}
+       _isShowingAd = false;
+       // Re-arm pending and reload immediately
+       _pendingRewardedShow = true;
+       scheduleLoadRewarded(1000);
+     }
+   }
+
+	</script>
+	
+  </body>
+</html>
