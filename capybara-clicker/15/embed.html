@@ -51,22 +51,35 @@
         streamingAssetsUrl: `${build}/StreamingAssets`,
         companyName: "neonixgxmes",
         productName: "Capybara Clicker",
-        productVersion: "1.0"
+        productVersion: "1.0",
+        printErr: message => {
+          console.error(message);
+          error.textContent += `${String(message)}\n`;
+        }
       };
 
       const loader = document.createElement("script");
       loader.src = `${build}/e40682cd4a2e8826aa72fb3216daf773.loader.js`;
-      loader.onload = () => {
-        createUnityInstance(canvas, config, value => {
-          progress.value = value;
-        }).then(instance => {
+      loader.onload = async () => {
+        try {
+          const response = await fetch(config.codeUrl);
+          if (!response.ok) throw new Error(`WASM request failed: HTTP ${response.status}`);
+          const wasmBinary = await response.arrayBuffer();
+          if (new DataView(wasmBinary).getUint32(0, false) !== 0x0061736d) {
+            throw new Error("The CDN response is not a valid WebAssembly file.");
+          }
+          config.wasmBinary = wasmBinary;
+          const instance = await createUnityInstance(canvas, config, value => {
+            progress.value = value;
+          });
           loading.hidden = true;
           document.getElementById("fullscreen").onclick = () => instance.SetFullscreen(1);
-        }).catch(reason => {
+        } catch (reason) {
           message.textContent = "The game could not start.";
           progress.hidden = true;
-          error.textContent = String(reason);
-        });
+          const details = reason && (reason.stack || reason.message) || String(reason);
+          error.textContent += `${error.textContent ? "\n" : ""}${details}`;
+        }
       };
       loader.onerror = () => {
         message.textContent = "Could not load the Unity game player.";
